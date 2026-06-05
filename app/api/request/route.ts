@@ -1,41 +1,49 @@
 import { NextResponse } from "next/server";
 import { OWNER_EMAIL } from "@/lib/site";
-import { sendViaWeb3Forms, type JobRequestPayload } from "@/lib/request";
-
-function isValidPayload(body: unknown): body is JobRequestPayload {
-  if (!body || typeof body !== "object") return false;
-  const b = body as Record<string, unknown>;
-  return (
-    typeof b.name === "string" &&
-    b.name.length >= 2 &&
-    typeof b.phone === "string" &&
-    b.phone.length >= 1 &&
-    typeof b.email === "string" &&
-    b.email.includes("@") &&
-    typeof b.message === "string" &&
-    b.message.length >= 10
-  );
-}
+import {
+  parseJobRequestForm,
+  sendViaWeb3Forms,
+  validateJobRequest,
+} from "@/lib/request";
 
 export async function POST(request: Request) {
-  let body: unknown;
+  const contentType = request.headers.get("content-type") ?? "";
 
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
-  }
-
-  if (!isValidPayload(body)) {
+  if (!contentType.includes("multipart/form-data")) {
     return NextResponse.json(
-      { error: "Please check the form fields and try again." },
+      { error: "Invalid request format." },
       { status: 400 }
     );
   }
 
+  let formData: FormData;
+
+  try {
+    formData = await request.formData();
+  } catch {
+    return NextResponse.json({ error: "Could not read form data." }, { status: 400 });
+  }
+
+  const { payload, files } = parseJobRequestForm(formData);
+  const validationError = validateJobRequest(payload, files);
+
+  if (validationError) {
+    return NextResponse.json({ error: validationError }, { status: 400 });
+  }
+
   const accessKey = process.env.WEB3FORMS_ACCESS_KEY?.trim();
+  const hasAttachments = files.length > 0;
 
   if (!accessKey) {
+    if (hasAttachments) {
+      return NextResponse.json(
+        {
+          error: `Photo uploads need email delivery to be configured. Please email ${OWNER_EMAIL} with your images, or submit without attachments.`,
+        },
+        { status: 400 }
+      );
+    }
+
     return NextResponse.json(
       {
         useMailto: true,
@@ -46,7 +54,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    await sendViaWeb3Forms(body, accessKey);
+    await sendViaWeb3Forms(payload, accessKey, files);
     return NextResponse.json({ success: true });
   } catch (err) {
     const message =

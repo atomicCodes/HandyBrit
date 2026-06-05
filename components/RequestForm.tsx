@@ -1,8 +1,13 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { buildMailtoUrl, type JobRequestPayload } from "@/lib/request";
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { buildMailtoUrl } from "@/lib/request";
 import { SERVICE_OPTIONS } from "@/lib/site";
+import {
+  MAX_IMAGE_FILES,
+  MAX_IMAGE_SIZE_MB,
+  validateImageFiles,
+} from "@/lib/upload";
 
 type Status = { type: "success" | "error"; message: string } | null;
 
@@ -10,12 +15,43 @@ type Props = {
   ownerEmail: string;
 };
 
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export function RequestForm({ ownerEmail }: Props) {
   const [status, setStatus] = useState<Status>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [attachments, setAttachments] = useState<File[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   function setFieldValidity(el: HTMLElement, valid: boolean) {
     el.classList.toggle("is-invalid", !valid);
+  }
+
+  function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
+    const selected = Array.from(e.target.files ?? []);
+    e.target.value = "";
+
+    if (selected.length === 0) return;
+
+    setAttachments((current) => {
+      const merged = [...current, ...selected].slice(0, MAX_IMAGE_FILES);
+      const error = validateImageFiles(merged);
+      if (error) {
+        setStatus({ type: "error", message: error });
+        return current;
+      }
+      setStatus(null);
+      return merged;
+    });
+  }
+
+  function removeAttachment(index: number) {
+    setAttachments((current) => current.filter((_, i) => i !== index));
+    setStatus(null);
   }
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
@@ -23,9 +59,9 @@ export function RequestForm({ ownerEmail }: Props) {
     setStatus(null);
 
     const form = e.currentTarget;
-    const fields = form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
-      "input, select, textarea"
-    );
+    const fields = form.querySelectorAll<
+      HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+    >("input:not([type=file]), select, textarea");
 
     let valid = true;
     fields.forEach((field) => {
@@ -35,6 +71,12 @@ export function RequestForm({ ownerEmail }: Props) {
       if (!ok) valid = false;
     });
 
+    const fileError = validateImageFiles(attachments);
+    if (fileError) {
+      setStatus({ type: "error", message: fileError });
+      return;
+    }
+
     if (!valid) {
       setStatus({
         type: "error",
@@ -43,23 +85,15 @@ export function RequestForm({ ownerEmail }: Props) {
       return;
     }
 
-    const data = new FormData(form);
-    const payload: JobRequestPayload = {
-      name: String(data.get("name")),
-      phone: String(data.get("phone")),
-      email: String(data.get("email")),
-      postcode: String(data.get("postcode") || ""),
-      service: String(data.get("service") || ""),
-      message: String(data.get("message")),
-    };
+    const formData = new FormData(form);
+    attachments.forEach((file) => formData.append("attachment", file));
 
     setSubmitting(true);
 
     try {
       const res = await fetch("/api/request", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: formData,
       });
 
       const result = (await res.json()) as {
@@ -71,8 +105,16 @@ export function RequestForm({ ownerEmail }: Props) {
 
       if (result.useMailto) {
         window.location.href = buildMailtoUrl(
-          payload,
-          result.ownerEmail ?? ownerEmail
+          {
+            name: String(formData.get("name")),
+            phone: String(formData.get("phone")),
+            email: String(formData.get("email")),
+            zipcode: String(formData.get("zipcode") || ""),
+            service: String(formData.get("service") || ""),
+            message: String(formData.get("message")),
+          },
+          result.ownerEmail ?? ownerEmail,
+          false
         );
         setStatus({
           type: "success",
@@ -87,6 +129,8 @@ export function RequestForm({ ownerEmail }: Props) {
       }
 
       form.reset();
+      setAttachments([]);
+      if (fileInputRef.current) fileInputRef.current.value = "";
       setStatus({
         type: "success",
         message: "Thanks — your request was sent. We'll be in touch soon.",
@@ -105,7 +149,12 @@ export function RequestForm({ ownerEmail }: Props) {
   }
 
   return (
-    <form className="request-form" onSubmit={handleSubmit} noValidate>
+    <form
+      className="request-form"
+      onSubmit={handleSubmit}
+      encType="multipart/form-data"
+      noValidate
+    >
       {status && (
         <div
           className={`form-status is-${status.type}`}
@@ -136,7 +185,7 @@ export function RequestForm({ ownerEmail }: Props) {
         </div>
         <div className="field">
           <label htmlFor="phone">
-            Phone <span aria-hidden="true">*</span>
+            Phone/Message <span aria-hidden="true">*</span>
           </label>
           <input
             type="tel"
@@ -171,13 +220,13 @@ export function RequestForm({ ownerEmail }: Props) {
 
       <div className="field-row">
         <div className="field">
-          <label htmlFor="postcode">Postcode</label>
+          <label htmlFor="zipcode">Zip code</label>
           <input
             type="text"
-            id="postcode"
-            name="postcode"
+            id="zipcode"
+            name="zipcode"
             autoComplete="postal-code"
-            placeholder="SW1A 1AA"
+            placeholder="94901"
           />
         </div>
         <div className="field">
@@ -208,6 +257,43 @@ export function RequestForm({ ownerEmail }: Props) {
             setFieldValidity(e.currentTarget, e.currentTarget.checkValidity())
           }
         />
+      </div>
+
+      <div className="field">
+        <label htmlFor="attachments">Photos (optional)</label>
+        <p className="field-hint">
+          Up to {MAX_IMAGE_FILES} images, {MAX_IMAGE_SIZE_MB} MB each — JPEG, PNG,
+          or WebP.
+        </p>
+        <input
+          ref={fileInputRef}
+          type="file"
+          id="attachments"
+          name="attachment"
+          accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif"
+          multiple
+          className="file-input"
+          disabled={attachments.length >= MAX_IMAGE_FILES}
+          onChange={handleFileChange}
+        />
+        {attachments.length > 0 && (
+          <ul className="attachment-list" aria-label="Selected photos">
+            {attachments.map((file, index) => (
+              <li key={`${file.name}-${file.size}-${index}`}>
+                <span className="attachment-name">{file.name}</span>
+                <span className="attachment-size">{formatFileSize(file.size)}</span>
+                <button
+                  type="button"
+                  className="attachment-remove"
+                  onClick={() => removeAttachment(index)}
+                  aria-label={`Remove ${file.name}`}
+                >
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <button

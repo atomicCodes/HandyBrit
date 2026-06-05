@@ -23,12 +23,7 @@ export function Header() {
     >
       <div className="container header-inner">
         <Link className="logo" href="/#top" aria-label="Handy Brit home">
-          <span className="logo-mark" aria-hidden="true">
-            HB
-          </span>
-          <span className="logo-text">
-            Handy <em>Brit</em>
-          </span>
+          <span className="logo-text">HANDY BRIT</span>
         </Link>
         <button
           className="nav-toggle"
@@ -52,6 +47,9 @@ export function Header() {
           </Link>
           <Link href="/#why-us" onClick={closeNav}>
             Why us
+          </Link>
+          <Link href="/gallery" onClick={closeNav}>
+            Gallery
           </Link>
           <Link href="/#request" className="nav-cta" onClick={closeNav}>
             Get a quote

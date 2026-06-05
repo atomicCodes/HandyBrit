@@ -1,0 +1,25 @@
+/* Phosphate Inline — outlined logo face (business card) */
+@font-face {
+  font-family: "Phosphate Inline";
+  src:
+    local("Phosphate Inline"),
+    local("PhosphateInline"),
+    local("Phosphate Pro Inline"),
+    url("/fonts/PhosphateInline.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Solid Phosphate — optional fallback if only Solid is installed */
+@font-face {
+  font-family: "Phosphate";
+  src:
+    local("Phosphate"),
+    local("Phosphate Solid"),
+    local("Phosphate Pro"),
+    url("/fonts/PhosphateSolid.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}

@@ -1,54 +1,47 @@
-export const OWNER_EMAIL =
-  process.env.OWNER_EMAIL ?? "hello@handybrit.co.uk";
+export const OWNER_NAME = "Rich Holmes";
+export const OWNER_TITLE = "Owner";
 
-export const OWNER_PHONE = "07000 000 000";
-export const OWNER_PHONE_HREF = "tel:+447000000000";
+export const OWNER_EMAIL =
+  process.env.OWNER_EMAIL ?? "info@handybrit.com";
+
+export const OWNER_PHONE = "415 501 0777";
+export const OWNER_PHONE_HREF = "tel:+14155010777";
+
+export const TAGLINE = "Handyman services";
 
 export const SERVICES = [
   {
-    icon: "🛠",
     title: "General repairs",
     description:
       "Squeaky floors, loose handles, cracked plaster, and those odd jobs you've been putting off.",
   },
   {
-    icon: "🚿",
     title: "Plumbing & bathrooms",
     description:
       "Tap replacements, minor leaks, silicone resealing, and fixture installs.",
   },
   {
-    icon: "🎨",
-    title: "Painting & decorating",
-    description:
-      "Feature walls, touch-ups, woodwork, and tidy prep for a lasting finish.",
-  },
-  {
-    icon: "📦",
     title: "Assembly & mounting",
     description:
       "Flat-pack furniture, TV brackets, shelves, curtain poles, and more.",
   },
   {
-    icon: "🌿",
-    title: "Garden & outdoor",
-    description:
-      "Fence repairs, decking fixes, shed maintenance, and gutter clearing.",
-  },
-  {
-    icon: "⚡",
     title: "Electrical basics",
     description:
       "Light fittings, switches, and smoke alarms — always to safe standards.",
+  },
+  {
+    title: "Computer & smart home",
+    description:
+      "PC and Mac setup, Wi‑Fi troubleshooting, smart speakers, doorbells, thermostats, and getting your devices talking to each other.",
   },
 ] as const;
 
 export const SERVICE_OPTIONS = [
   "General repairs",
   "Plumbing & bathrooms",
-  "Painting & decorating",
   "Assembly & mounting",
-  "Garden & outdoor",
   "Electrical basics",
+  "Computer & smart home",
   "Other / not sure",
 ] as const;
